@@ -1,0 +1,12 @@
+# Secrets and rendered config — never commit real deployment values
+.env
+config/pretix/pretix.cfg
+
+# Runtime/output artifacts
+backups/
+diagnostics-*.txt
+*.log
+
+# OS/editor noise
+.DS_Store
+*.swp

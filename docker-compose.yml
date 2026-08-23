@@ -1,0 +1,114 @@
+name: pretix
+
+networks:
+  pretix-net:
+    driver: bridge
+
+volumes:
+  pretix-data:
+  postgres-data:
+  redis-data:
+  caddy-data:
+  caddy-config:
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    networks: [pretix-net]
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    networks: [pretix-net]
+    command: ["redis-server", "--save", "60", "1"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  pretix:
+    image: ${PRETIX_IMAGE:-ghcr.io/nicktijsterman/pretix-small-org-pretix:2026.7.0}
+    build:
+      context: .
+      dockerfile: docker/pretix.Dockerfile
+      args:
+        PRETIX_VERSION: "2026.7.0"
+    restart: unless-stopped
+    command: ["web"]
+    networks: [pretix-net]
+    environment:
+      PRETIX_DOMAIN: ${PRETIX_DOMAIN}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - pretix-data:/data
+      - ./config/pretix/pretix.cfg:/etc/pretix/pretix.cfg:ro
+    healthcheck:
+      # pretix checks its own Host header against the configured url= due to
+      # its multi-domain architecture, so the health probe must send it too.
+      test: ["CMD-SHELL", "curl -sf -H \"Host: $${PRETIX_DOMAIN}\" http://localhost:80/healthcheck/"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  pretix-worker:
+    image: ${PRETIX_IMAGE:-ghcr.io/nicktijsterman/pretix-small-org-pretix:2026.7.0}
+    build:
+      context: .
+      dockerfile: docker/pretix.Dockerfile
+      args:
+        PRETIX_VERSION: "2026.7.0"
+    restart: unless-stopped
+    command: ["worker"]
+    networks: [pretix-net]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - pretix-data:/data
+      - ./config/pretix/pretix.cfg:/etc/pretix/pretix.cfg:ro
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    networks: [pretix-net]
+    depends_on:
+      pretix:
+        condition: service_healthy
+    environment:
+      PRETIX_DOMAIN: ${PRETIX_DOMAIN}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./config/caddy/Caddyfile.template:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+      # Read-only access to pretix's static/media files, which the entrypoint
+      # syncs to /data/static on every `upgrade` (see docker/entrypoint.sh) —
+      # pretix's own gunicorn process doesn't serve these; a real web server
+      # in front of it is expected to, per pretix's own deployment docs.
+      # Mounted at a different path than Caddy's own `/data` (its cert/state
+      # storage) to avoid colliding with it.
+      - pretix-data:/srv/pretix-data:ro

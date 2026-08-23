@@ -1,0 +1,13 @@
+[Unit]
+Description=Pretix Small Organisation health check
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+Environment=PRETIX_APP_DIR=/opt/pretix
+ExecStart=/opt/pretix/scripts/healthcheck.sh
+# Non-zero exit (WARN=1/FAIL=2) is expected when something's wrong — don't
+# let systemd treat that as a unit failure to act on beyond logging it.
+SuccessExitStatus=0 1 2
+StandardOutput=journal

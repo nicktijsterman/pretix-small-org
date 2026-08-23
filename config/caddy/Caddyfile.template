@@ -1,0 +1,37 @@
+# Unlike pretix.cfg.template, this file is NOT pre-rendered by install.sh —
+# Caddy natively substitutes {$VAR} from its container's environment at
+# startup, so it's bind-mounted as-is with PRETIX_DOMAIN passed via
+# docker-compose's `environment:`. Caddy handles Let's Encrypt automatically;
+# no separate certbot step needed.
+{$PRETIX_DOMAIN} {
+	encode gzip
+
+	# pretix's own gunicorn process does not serve /static/ or /media/ —
+	# its STATIC_ROOT lives inside the container image, not the shared data
+	# volume, and its official deployment docs expect a real web server to
+	# serve both directly from disk. Confirmed by an actual test: both
+	# 404'd through a blanket reverse_proxy before this was added.
+	# /static/ is re-synced onto the shared volume on every `upgrade` (see
+	# docker/entrypoint.sh) so it can never go stale after a version bump.
+	# No `browse` directive — directory listing stays off; media access
+	# control for non-public files (e.g. invoices) is via an unguessable
+	# secret in the filename itself, which is pretix's own design, not
+	# something this reverse proxy needs to additionally gate.
+	handle_path /static/* {
+		root * /srv/pretix-data/static
+		file_server
+	}
+	handle_path /media/* {
+		root * /srv/pretix-data/media
+		file_server
+	}
+
+	reverse_proxy pretix:80 {
+		header_up X-Forwarded-Port {http.request.port}
+	}
+
+	log {
+		output stdout
+		format console
+	}
+}

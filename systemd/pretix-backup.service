@@ -1,0 +1,12 @@
+[Unit]
+Description=Pretix Small Organisation backup
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+Environment=PRETIX_APP_DIR=/opt/pretix
+ExecStart=/opt/pretix/scripts/backup.sh
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7

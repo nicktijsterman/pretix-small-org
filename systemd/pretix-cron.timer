@@ -1,0 +1,13 @@
+[Unit]
+Description=Run Pretix Small Organisation periodic tasks (pretix cron) twice hourly
+
+[Timer]
+# Matches pretix's own official guidance for this component (crontab
+# "15,45 * * * *") — expiring unpaid orders, scheduled emails, webhook
+# retries, and other time-based housekeeping pretix's admin UI otherwise
+# warns is not running.
+OnCalendar=*:15,45
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,40 @@
+# Rendered by scripts/install.sh from this template + /opt/pretix/.env.
+# Do not edit the rendered /opt/pretix/config/pretix.cfg by hand for values
+# that come from .env — edit .env and re-run install.sh --resume instead.
+# https://docs.pretix.eu/self-hosting/installation/manual_smallscale/
+
+[pretix]
+instance_name=${PRETIX_INSTANCE_NAME}
+url=https://${PRETIX_DOMAIN}
+currency=${CURRENCY}
+datadir=/data
+timezone=${TIMEZONE}
+trust_x_forwarded_for=on
+trust_x_forwarded_proto=on
+
+[django]
+secret=${PRETIX_SECRET_KEY}
+
+[database]
+backend=postgresql
+name=${POSTGRES_DB}
+user=${POSTGRES_USER}
+password=${POSTGRES_PASSWORD}
+host=postgres
+port=5432
+
+[mail]
+host=${SMTP_HOST}
+port=${SMTP_PORT}
+user=${SMTP_USERNAME}
+password=${SMTP_PASSWORD}
+tls=${SMTP_USE_TLS}
+from=${SMTP_FROM}
+
+[redis]
+location=redis://redis:6379/0
+sessions=true
+
+[celery]
+backend=redis://redis:6379/1
+broker=redis://redis:6379/2
