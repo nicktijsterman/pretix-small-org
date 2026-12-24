@@ -30,7 +30,7 @@ manually triggered and confirmed `0/SUCCESS`.
 
 ### Verified: genuine clean-room one-shot install (2026-08-22)
 Every fix below was verified individually, but all of that testing so far
-had been against `/opt/pretix` on `tijs-rnd-ptx01` after 15+ iterative
+had been against `/opt/pretix` on a test host after 15+ iterative
 `--resume` rounds — real proof for each fix, but not proof that a **person
 cloning this repo for the first time and running `install.sh` once** gets a
 working result. Closed that gap directly: fresh `git clone` into an
